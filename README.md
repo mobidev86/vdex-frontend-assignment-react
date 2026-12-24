@@ -1,7 +1,9 @@
 # VDEX Perp Desk (React)
 
-Read `technical assignment.md` on the `candidate` branch and complete the work described there.
+The assignment brief is on the `candidate` branch. Check out that branch and read `technical assignment.md`.
 
-`package.json` is not in this snapshot. Restore it before installing dependencies or running tests.
+```bash
+git checkout candidate
+```
 
-Author: VDEX <hello@vdex.trade>
+On `main`, `technical assignment.md` is intentionally empty.
