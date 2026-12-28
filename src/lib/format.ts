@@ -22,7 +22,7 @@ export function formatSize(value: number): string {
 }
 
 export function formatFunding(rate: number): string {
-  return `${rate.toFixed(4)}%`;
+  return `${(rate * 100).toFixed(4)}%`;
 }
 
 export function shortenAddress(address: string): string {

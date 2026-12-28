@@ -3,18 +3,20 @@ import type { BookLevel, Market, OrderBook, OrderDraft, Position, Side } from ".
 export const MAINTENANCE_MARGIN_RATE = 0.005;
 
 export function filterMarkets(markets: Market[], query: string): Market[] {
-  const needle = query.trim();
+  const needle = query.trim().toLowerCase();
   if (!needle) return markets;
   return markets.filter(
-    (market) => market.symbol.includes(needle) || market.name.includes(needle),
+    (market) =>
+      market.symbol.toLowerCase().includes(needle) ||
+      market.name.toLowerCase().includes(needle),
   );
 }
 
 export function sortBook(book: OrderBook): OrderBook {
   return {
     symbol: book.symbol,
-    bids: [...book.bids].sort((a, b) => a.price - b.price),
-    asks: [...book.asks].sort((a, b) => b.price - a.price),
+    bids: [...book.bids].sort((a, b) => b.price - a.price),
+    asks: [...book.asks].sort((a, b) => a.price - b.price),
   };
 }
 
@@ -31,6 +33,9 @@ export function bookTop(book: OrderBook): {
 }
 
 export function unrealizedPnl(position: Position, markPrice: number): number {
+  if (position.side === "short") {
+    return (position.entryPrice - markPrice) * position.size;
+  }
   return (markPrice - position.entryPrice) * position.size;
 }
 
@@ -54,8 +59,8 @@ export function equity(collateral: number, positions: Position[], markets: Marke
   return collateral + unrealizedPnlTotal(positions, markets);
 }
 
-export function availableMargin(collateral: number, positions: Position[], _markets: Market[]): number {
-  return collateral - usedMargin(positions);
+export function availableMargin(collateral: number, positions: Position[], markets: Market[]): number {
+  return equity(collateral, positions, markets) - usedMargin(positions);
 }
 
 export function marginRatio(collateral: number, positions: Position[], markets: Market[]): number {
@@ -67,14 +72,14 @@ export function marginRatio(collateral: number, positions: Position[], markets: 
 export function liquidationPrice(position: Position): number {
   const { entryPrice, leverage, side } = position;
   if (side === "long") {
-    return entryPrice * (1 + 1 / leverage - MAINTENANCE_MARGIN_RATE);
+    return entryPrice * (1 - 1 / leverage + MAINTENANCE_MARGIN_RATE);
   }
-  return entryPrice * (1 - 1 / leverage + MAINTENANCE_MARGIN_RATE);
+  return entryPrice * (1 + 1 / leverage - MAINTENANCE_MARGIN_RATE);
 }
 
 export function applyMarkUpdate(markets: Market[], symbol: string, markPrice: number): Market[] {
-  return markets.map((market, index) =>
-    index === 0 ? { ...market, markPrice } : market,
+  return markets.map((market) =>
+    market.symbol === symbol ? { ...market, markPrice } : market,
   );
 }
 
@@ -82,7 +87,7 @@ export function applyBookResponse(
   currentSymbol: string,
   response: OrderBook,
 ): OrderBook | null {
-  return response;
+  return response.symbol === currentSymbol ? response : null;
 }
 
 export function validateOrder(
@@ -90,9 +95,12 @@ export function validateOrder(
   market: Market | undefined,
   walletConnected: boolean,
 ): string | null {
+  if (!walletConnected) return "Connect a wallet before placing an order";
   if (!market) return "Select a market";
-  if (!Number.isFinite(draft.size)) return "Enter a size";
-  if (!Number.isFinite(draft.leverage) || draft.leverage < 1) return "Leverage must be at least 1";
+  if (!Number.isFinite(draft.size) || draft.size <= 0) return "Size must be greater than 0";
+  if (!Number.isFinite(draft.leverage) || draft.leverage < 1 || draft.leverage > market.maxLeverage) {
+    return `Leverage must be between 1 and ${market.maxLeverage}`;
+  }
   if (draft.type === "limit" && (draft.price === null || !Number.isFinite(draft.price))) {
     return "Enter a limit price";
   }

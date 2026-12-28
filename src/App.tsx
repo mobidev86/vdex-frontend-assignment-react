@@ -55,18 +55,24 @@ export default function App() {
 
   useEffect(() => {
     if (!selected) return;
+    let cancelled = false;
     setBookLoading(true);
     setBookError(null);
     fetchOrderBook(selected)
       .then((nextBook) => {
+        if (cancelled) return;
         const accepted = applyBookResponse(selectedRef.current, nextBook);
         if (accepted) setBook(accepted);
         setBookLoading(false);
       })
       .catch((error: unknown) => {
+        if (cancelled) return;
         setBookError(error instanceof Error ? error.message : "Failed to load book");
         setBookLoading(false);
       });
+    return () => {
+      cancelled = true;
+    };
   }, [selected]);
 
   useEffect(() => {
@@ -102,9 +108,9 @@ export default function App() {
       symbol: selected,
       side,
       type,
-      size: Number(size),
-      price: type === "limit" ? Number(price) : null,
-      leverage: Number(leverage),
+      size: size.trim() === "" ? Number.NaN : Number(size),
+      price: type === "limit" ? (price.trim() === "" ? null : Number(price)) : null,
+      leverage: leverage.trim() === "" ? Number.NaN : Number(leverage),
     };
     const error = validateOrder(draft, market ?? undefined, wallet.connected);
     if (error) {
